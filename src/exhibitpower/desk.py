@@ -29,7 +29,12 @@ class PowerDesk:
         self.experiments = None
         self.commands = {'stage': self.catalog.stage, 'publish': self.catalog.publish, 'restore': self.catalog.restore,
                          'lexicon': self.rewrite.update, 'restrictions': self.policies.update,
-                         'observations': self.features.append}
+                         'observations': self.features.append,
+                         'observation_withdraw': self.features.revoke,
+                         'observation_revoke': self.features.revoke,
+                         'observation_revocations': self.features.revoke,
+                         'withdraw_observation': self.features.revoke,
+                         'revoke_observation': self.features.revoke}
         self.streams = ['catalog', 'lexicon', 'restrictions', 'observations']
         if self.experiments is not None:
             self.streams.append('experiments')
@@ -119,8 +124,12 @@ class PowerDesk:
         if self.experiments is not None and application_quote_selection.lines:
             ancestry['experiments'] = live['experiments']
             self.experiments.log_display(manual_transaction, control, application_quote_selection.details['routing'], now)
-        application_quote_selection.details['signal_summary'] = selection_counts(review_span_signals)
+        application_quote_selection.details['signal_summary'] = selection_counts(review_span_signals, self.settings)
         application_quote_selection.details['signal_freshness'] = freshness(review_span_signals,self.settings['feature_ttl'])
+        application_quote_selection.details['evidence_dependencies'] = {
+            line.candidate.section_ref: [{'key': key} for key in line.candidate.feature.evidence_keys]
+            for line in application_quote_selection.lines
+        }
         binding = ReferenceTicketBinding(ancestry, live, circular_hits.context_key)
         return self.receipts.write(manual_transaction, scheduler, exhibitor_request, digest, words, circular_hits, guarded, application_quote_selection, binding)
 

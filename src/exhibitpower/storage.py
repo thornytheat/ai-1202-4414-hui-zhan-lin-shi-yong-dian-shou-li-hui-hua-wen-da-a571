@@ -85,6 +85,11 @@ CREATE TABLE IF NOT EXISTS actions (
     PRIMARY KEY(principal, action_id)
 );
 CREATE INDEX IF NOT EXISTS actions_item ON actions(item_id, kind, happened);
+CREATE TABLE IF NOT EXISTS observation_revocations (
+    sample_key TEXT PRIMARY KEY, journal_ref TEXT NOT NULL, sampled INTEGER NOT NULL,
+    origin TEXT, reason TEXT NOT NULL, revoked_at INTEGER NOT NULL, detail TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS observation_revocations_ref ON observation_revocations(journal_ref, sampled);
 '''
 
 
@@ -184,8 +189,39 @@ class PowerJournal:
 
     def save_receipt(self, scheduler_principal, request_id, digest, electricity_result):
         manual_data = dict(user=scheduler_principal,ref=request_id,hash=digest,payload=encoded(electricity_result))
-        self.sql.execute('INSERT INTO receipts VALUES (:user,:ref,:hash,:payload)',manual_data)
+        # The (principal, request_id) primary key makes a same-order retry unable to
+        # replace an already issued receipt; the read path returns the stored one.
+        self.sql.execute('''INSERT INTO receipts VALUES (:user,:ref,:hash,:payload)
+                            ON CONFLICT(principal, request_id) DO NOTHING''', manual_data)
 
+    def revoke_observation(self, *, sample_key, journal_ref, sampled, origin, reason, revoked_at, detail):
+        """Register an inspection record withdrawal. Returns False when already known."""
+        existing = self.sql.execute('SELECT sample_key FROM observation_revocations WHERE sample_key=?',
+                                   (sample_key,)).fetchone()
+        if existing is not None:
+            return False
+        self.sql.execute('''INSERT INTO observation_revocations
+                            (sample_key, journal_ref, sampled, origin, reason, revoked_at, detail)
+                            VALUES (?,?,?,?,?,?,?)''',
+                        (sample_key, journal_ref, sampled, origin, reason, revoked_at, encoded(detail)))
+        return True
+
+    def observation_revocations(self):
+        return [dict(row) for row in self.sql.execute(
+            'SELECT * FROM observation_revocations ORDER BY revoked_at, journal_ref, sampled, sample_key')]
+
+    def revoked_observation_index(self, at=None):
+        """Return canonical sample keys and soft (ref, sampled, origin) marks.
+
+        A revocation with NULL origin is a wildcard for every observer at that sample time.
+        When ``at`` is given only withdrawals effective by that instant are visible.
+        """
+        rows = self.observation_revocations()
+        if at is not None:
+            rows = [row for row in rows if row['revoked_at'] <= at]
+        keys = {row['sample_key'] for row in rows}
+        marks = {(row['journal_ref'], row['sampled'], row['origin']) for row in rows}
+        return keys, marks
 
     def action(self, scheduler_principal, action_id):
         return next((dict(manual_row) for manual_row in self.sql.execute('SELECT * FROM actions WHERE principal=? AND action_id=?',

@@ -1,7 +1,7 @@
 import json
 
 from ..storage import Problem, encoded, fingerprint
-from .audit import action_signature, assemble, event_target, occurrences, outcome_view, verified
+from .audit import action_signature, assemble, event_target, occurrences, outcome_view, revoked_dependencies, verified
 from .contracts import ReferenceTicketAction
 
 
@@ -45,6 +45,10 @@ class ReferenceTicketReceipts:
         demand_band_permitted = power_constraints.covers(manual_transaction, scheduler, targets, now)
         if saved != demand_band_permitted:
             raise Problem('eligibility_changed', 'cited or selected entries are no longer available', 409)
+        withdrawn = revoked_dependencies(manual_transaction, electricity_result)
+        if withdrawn:
+            raise Problem('observation_withdrawn',
+                          'receipt depends on inspection records that were withdrawn: ' + ', '.join(withdrawn), 409)
         return electricity_result
 
     def history(self, manual_transaction, scheduler, subject, at):

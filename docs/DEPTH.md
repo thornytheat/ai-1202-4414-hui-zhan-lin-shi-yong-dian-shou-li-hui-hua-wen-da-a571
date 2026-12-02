@@ -28,5 +28,9 @@
 | TRAP-50 | 两个通道原始分数尺度不同 | 原始分值较大的路线盖过其他候选 | 按名次融合并用固定输入对账 | `src/exhibitpower/document_lookup/matching.py` | `tests/test_document_lookup.py::TestRecall::test_reciprocal_rank_resists_raw_score_scale` |
 | TRAP-53 | 无关的长查询和当前请求混跑 | 跨请求状态影响当前分数 | 每个查询用自己的词集合与上下文 | `src/exhibitpower/document_lookup/service.py` | `tests/test_document_lookup.py::TestRecall::test_prior_query_does_not_change_scores_for_current_request` |
 | TRAP-54 | 更新词典、目录或权限后继续使用旧回执 | 新版本仍返回旧候选或旧证据 | 为索引键和回执绑定上游版本 | `src/exhibitpower/reference_ticket/audit.py` | `tests/test_reference_ticket.py::TestReceipt::test_stale_receipt_rejected_even_on_repeat` |
+| TRAP-55 | 两处巡检只差几秒且跨过整分 | 按 `sampled // 60` 分桶丢掉跨分样本 | 按 `measurement_tolerance` 秒级邻近窗口链式归轮，整轮共同取中位数并留痕 | `src/exhibitpower/circular_age/history.py` | `tests/test_review_confirmation.py::TestCrossMinuteInspectionRound` |
+| TRAP-56 | 晚到巡检样本与同单重试并存 | 晚样本污染早期决策，或重试覆盖已签发回执 | 采样/到达双时刻判定，晚样本只进更晚的新请求；回执按 `(principal,request_id)` 幂等不覆盖 | `src/exhibitpower/circular_age/history.py` `src/exhibitpower/storage.py` | `tests/test_review_confirmation.py::TestLateSamplesAndReceiptRetry` |
+| TRAP-57 | 巡检记录撤回失效 | 旧答复仍被当作现行依据，或撤回一条导致全部回执失效 | 撤回登记独立表并绑定回执证据键；回读按依赖精确拒绝 `observation_withdrawn`，其他回执照常 | `src/exhibitpower/circular_age/revocations.py` `src/exhibitpower/reference_ticket/service.py` | `tests/test_review_confirmation.py::TestWithdrawalReadback` |
+| TRAP-58 | 复看超警戒仍照抄原通告 | 展商按过期条件报装 | 逐条裁决 `confirmable` 与可照办指引，超警戒/无证据条目保留摘录但标记须复看后办理 | `src/exhibitpower/paragraph_answer/confirmation.py` `src/exhibitpower/paragraph_answer/selection.py` | `tests/test_review_confirmation.py::TestConfirmableItemsAndGuidance` |
 
 版本、金额和数量均以响应中的来源数据复核。单候选倒排分数与解析式对账，放大一路分数后名次融合结果须保持稳定。

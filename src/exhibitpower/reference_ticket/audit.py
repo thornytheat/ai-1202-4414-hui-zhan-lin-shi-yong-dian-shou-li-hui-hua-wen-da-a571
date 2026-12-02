@@ -12,8 +12,11 @@ OUTPUT = 'application_quotes'
 def assemble(exhibitor_request, exhibitor_request_terms, circular_hits, power_review, application_quote, binding, lookup):
     application_quote_payload = application_quote.describe()
     picks = application_quote_payload.pop('items')
+    confirmation_summary = application_quote_payload.get('confirmation')
     return {'request_id': exhibitor_request['request_id'], 'subject': exhibitor_request['subject'], 'as_of': exhibitor_request['at'],
-            OUTPUT: picks, 'outcome': application_quote_payload.pop('status'), 'details': application_quote_payload, 'eligible_count': len(power_review.accepted),
+            OUTPUT: picks, 'outcome': application_quote_payload.pop('status'),
+            'confirmation': confirmation_summary,
+            'details': application_quote_payload, 'eligible_count': len(power_review.accepted),
             'rejected': power_review.reasons, 'retrieval': {'channels': circular_hits.channels, 'fallback': circular_hits.reason, 'diagnostics': circular_hits.diagnostics},
             'query': {'normalized': exhibitor_request_terms.text, 'replacements': exhibitor_request_terms.replacements, 'anchors': exhibitor_request_terms.anchors},
             'context_terms': tuple(dict.fromkeys((*exhibitor_request_terms.terms, *exhibitor_request_terms.context_terms))),
@@ -68,5 +71,40 @@ def pick_totals(picks):
 
 def outcome_view(picks, exhibitor_request, manual_data):
     supplied = manual_data.get('citations', [])
+    confirmable = [item['identifier'] for item in picks if item.get('confirmable') is True]
+    review_pending = [item['identifier'] for item in picks if item.get('confirmable') is False]
     return {'application_source_count': len(supplied), 'requested_load_kw': exhibitor_request.get('load_kw'),
-            'publication_sections': [item['category'] for item in picks]}
+            'publication_sections': [item['category'] for item in picks],
+            'confirmable_items': confirmable, 'review_pending_items': review_pending,
+            'confirmable_count': len(confirmable), 'review_pending_count': len(review_pending)}
+
+
+def revoked_dependencies(manual_transaction, electricity_result):
+    """Return cited identifiers whose stored answer rests on a withdrawn inspection.
+
+    Matching uses both the canonical evidence keys bound into the receipt and the
+    (section, sampled, observer) trace pairs visible in the item signals, so a
+    withdrawal registered with either full or compact identity is enforced.
+    """
+    keys, marks = manual_transaction.revoked_observation_index()
+    dependencies = (electricity_result.get('details') or {}).get('evidence_dependencies') or {}
+    hits = []
+    for line in electricity_result.get(OUTPUT, ()):
+        reference = line['identifier']
+        signal = line.get('signals') or {}
+        evidence_keys = set(signal.get('evidence_keys') or ())
+        for dependency in dependencies.get(reference, ()) or ():
+            if dependency.get('key'):
+                evidence_keys.add(dependency['key'])
+        if evidence_keys & keys:
+            hits.append(reference)
+            continue
+        for pair in signal.get('observations') or ():
+            try:
+                origin, sampled = pair[0], pair[1]
+            except (TypeError, IndexError, KeyError):
+                continue
+            if (reference, sampled, origin) in marks or (reference, sampled, None) in marks:
+                hits.append(reference)
+                break
+    return sorted(set(hits))

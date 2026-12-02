@@ -24,5 +24,6 @@
   "collective_amount": false,
   "minimum_support": 0.35,
   "excerpt_support": 0.65,
-  "measurement_tolerance": 3
+  "measurement_tolerance": 3,
+  "review_alert_minutes": 25
 }

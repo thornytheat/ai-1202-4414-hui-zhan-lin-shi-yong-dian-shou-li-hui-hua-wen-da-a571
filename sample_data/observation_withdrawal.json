@@ -1,0 +1,16 @@
+{
+  "effective_at": 1780000350,
+  "withdrawals": [
+    {
+      "identifier": "power-north",
+      "field": "verified_minutes",
+      "sampled": 1780000240,
+      "received": 1780000265,
+      "schema": 2,
+      "unit": "min",
+      "value": 30.0,
+      "origin": "registered",
+      "reason": "inspection_record_recalled"
+    }
+  ]
+}

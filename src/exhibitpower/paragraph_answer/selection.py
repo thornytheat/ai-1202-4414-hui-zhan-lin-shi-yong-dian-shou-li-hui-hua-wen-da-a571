@@ -4,6 +4,7 @@ from itertools import groupby
 from math import log1p
 
 from .contracts import ParagraphAnswerDecision, ParagraphAnswerLine
+from .confirmation import build_confirmation, confirmation_summary
 
 
 def ordered(circular_candidates, penalty):
@@ -99,18 +100,23 @@ def decide(circular_candidates, view, settings):
     seen = set()
     excerpts = []
     application_quote_issued = []
+    confirmations = []
     for _, _, _, _, (left, right, text), item in sources:
         normalized = tuple(token_values(text))
         if normalized in seen:
             continue
-        application_quote_issued.append(ParagraphAnswerLine(item, 1, citation_reason))
+        verdict = build_confirmation(item, view, settings, quote=text)
+        application_quote_issued.append(ParagraphAnswerLine(item, 1, citation_reason, confirmation=verdict))
+        confirmations.append(verdict)
         seen.add(normalized)
         excerpts.append({'identifier': item.section_ref, 'start': left, 'end': right, 'quote': text})
         if len(application_quote_issued) == view.limit:
             break
     if not application_quote_issued:
         return ParagraphAnswerDecision(status='no_supported_answer', reasons={'insufficient_evidence': 1})
-    return ParagraphAnswerDecision(tuple(application_quote_issued), 'cited', details={'citations': excerpts, 'continued': view.query.continuation})
+    return ParagraphAnswerDecision(tuple(application_quote_issued), 'cited',
+                                   details={'citations': excerpts, 'continued': view.query.continuation,
+                                            'confirmation': confirmation_summary(confirmations, settings)})
 
 
 def explain(plan, circular_candidates, view):

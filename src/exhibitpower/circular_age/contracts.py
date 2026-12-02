@@ -44,7 +44,9 @@ class CircularAgeFeature:
     age: int | None
     reason: str | None
     observations: tuple[tuple[str, int], ...] = ()
+    evidence_keys: tuple[str, ...] = ()
 
     def describe(self):
         return {'field': LABEL, 'value': self.value, 'unit': CURRENT, 'source': self.source,
-                'age': self.age, 'reason': self.reason, 'observations': self.observations}
+                'age': self.age, 'reason': self.reason, 'observations': self.observations,
+                'evidence_keys': list(self.evidence_keys)}

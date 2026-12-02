@@ -17,6 +17,7 @@ class ParagraphAnswerLine:
     candidate: ParagraphAnswerCandidate
     quantity: int
     reason: str
+    confirmation: dict = field(default_factory=dict)
 
     def describe(self):
         circular_record = self.candidate.entry
@@ -24,7 +25,10 @@ class ParagraphAnswerLine:
                 'district': circular_record.exhibition_hall, 'category': circular_record.application_kind, 'quantity': self.quantity,
                 'reason': self.reason, 'capacity': circular_record.appointment_slots, 'load_kw': circular_record.recognised_load_kw,
                 'until': circular_record.retires_at, 'signals': self.candidate.feature.describe(),
-                'retrieval': self.candidate.match.describe()}
+                'retrieval': self.candidate.match.describe(),
+                'confirmable': self.confirmation.get('confirmable') if self.confirmation else None,
+                'guidance': self.confirmation.get('guidance') if self.confirmation else None,
+                'confirmation': self.confirmation}
 
 
 @dataclass(frozen=True)
